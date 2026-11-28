@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kaptcha"
+version = "1.0.0"
+description = "Text-first CAPTCHA with proof of work, signed single-use tickets and no third-party scripts."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name = "Anticloud FZ LLE", email = "ops@go-v.org"}]
+keywords = ["captcha", "anti-bot", "proof-of-work", "accessibility"]
+classifiers = [
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://kaptcha.go-v.org/"
+Source = "https://github.com/the-anticloud/kaptcha"
+
+[tool.setuptools]
+packages = ["kaptcha"]
