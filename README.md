@@ -71,6 +71,10 @@ if not kc.verify(form["kaptcha"], consume=True, ip=client_ip):
     raise PermissionError("captcha failed")
 ```
 
+A working form that refuses to submit without a ticket is at
+`https://kaptcha.go-v.org/form`; its handler is `POST /api/v1/demo-form`,
+which verifies and consumes the ticket before accepting the fields.
+
 ## Library use
 
 ```python

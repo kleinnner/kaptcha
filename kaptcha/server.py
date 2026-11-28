@@ -102,6 +102,53 @@ Kaptcha.mount(document.getElementById('kaptcha'), {
 </script></body></html>
 """
 
+
+FORM = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaptcha — form demo</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0e14;--fg:#f5f7fb;--mut:#9aa4b2;--card:#141a24;--line:#253044;--accent:#3b82f6}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:560px;margin:0 auto;padding:44px 20px}
+h1{letter-spacing:-.03em;margin:0 0 6px}p.lede{color:var(--mut);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+input{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:#0d1219;color:var(--fg);font:inherit}
+button{appearance:none;border:0;border-radius:11px;padding:12px 18px;font:inherit;font-weight:700;background:var(--accent);color:#fff;cursor:pointer;margin-top:18px}
+button[disabled]{opacity:.55}.state{color:var(--mut);font-size:14px;margin-top:12px}
+.ok{color:#34d399}.bad{color:#f87171}.prompt{font-weight:600}
+</style></head><body><main>
+<h1>Form demo</h1>
+<p class="lede">A real form that refuses to submit without a Kaptcha ticket. The server verifies and consumes the ticket before it accepts the fields.</p>
+<form class="card" id="f">
+  <label for="name">Name</label><input id="name" name="name" required autocomplete="name">
+  <label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email">
+  <div id="kaptcha" style="margin-top:18px"></div>
+  <button type="submit" id="send" disabled>Send</button>
+  <p class="state" id="st" role="status" aria-live="polite"></p>
+</form>
+<p class="state"><a href="/docs" style="color:#7ab3ff">Integration docs</a> · <a href="/" style="color:#7ab3ff">Kaptcha home</a></p>
+</main>
+<script src="/static/kaptcha.js"></script>
+<script>
+var ticket = null, send = document.getElementById('send'), st = document.getElementById('st');
+Kaptcha.mount(document.getElementById('kaptcha'), {onSolved: function (t) { ticket = t; send.disabled = false; }});
+document.getElementById('f').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (!ticket) { st.className='state bad'; st.textContent='Solve the challenge first.'; return; }
+  fetch('/api/v1/demo-form', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name: document.getElementById('name').value,
+                          email: document.getElementById('email').value, ticket: ticket})})
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      st.className = 'state ' + (d.ok ? 'ok' : 'bad');
+      st.textContent = d.ok ? ('Accepted for ' + d.name + '. Ticket consumed.') : ('Rejected: ' + d.error);
+    });
+});
+</script></body></html>
+"""
+
 DOCS = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kaptcha docs</title>
@@ -188,9 +235,41 @@ class Handler(BaseHTTPRequestHandler):
                                "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:"})
         if p == "/docs":
             return self._send(200, DOCS.encode("utf-8"), "text/html; charset=utf-8")
+        if p == "/form":
+            return self._send(200, FORM.encode("utf-8"), "text/html; charset=utf-8")
         if p == "/robots.txt":
-            return self._send(200, b"User-agent: *\nAllow: /\nDisallow: /api/\n",
+            return self._send(200, b"User-agent: *\nAllow: /\nDisallow: /api/\n"
+                              b"Sitemap: https://kaptcha.go-v.org/sitemap.xml\n"
+                              b"# LLM index: https://kaptcha.go-v.org/llms.txt\n",
                               "text/plain; charset=utf-8")
+        if p == "/sitemap.xml":
+            body = ('<?xml version="1.0" encoding="UTF-8"?>'
+                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    '<url><loc>https://kaptcha.go-v.org/</loc><priority>1.0</priority></url>'
+                    '<url><loc>https://kaptcha.go-v.org/docs</loc><priority>0.8</priority></url>'
+                    '<url><loc>https://kaptcha.go-v.org/form</loc><priority>0.7</priority></url>'
+                    '</urlset>')
+            return self._send(200, body.encode(), "application/xml; charset=utf-8")
+        if p == "/llms.txt":
+            body = (
+                "# Kaptcha\n\n"
+                "> Text-first CAPTCHA by Anticloud: one readable line plus a "
+                "SHA-256 proof of work, HMAC-signed single-use tickets, no images "
+                "and no third-party scripts. Apache 2.0.\n\n"
+                "Owner: Anticloud FZ LLE — Lois-Kleinner Alpasan (ops@go-v.org)\n"
+                "Source: https://github.com/kleinnner/kaptcha\n\n"
+                "## Endpoints\n"
+                "- /api/v1/challenge — issue a challenge (JSON)\n"
+                "- /api/v1/solve — answer + proof of work, returns a ticket\n"
+                "- /api/v1/verify — verify a ticket server-side\n"
+                "- /static/kaptcha.js — embeddable widget (no dependencies)\n"
+                "- /docs — integration guide\n"
+                "- /form — working form wired to /api/v1/demo-form\n"
+                "- /healthz, /metrics — counters\n\n"
+                "## Limits\n"
+                "Challenge TTL 30 s; ticket TTL 10 min; per-IP rate limits; "
+                "single use; difficulty 8–20 bits.\n")
+            return self._send(200, body.encode(), "text/plain; charset=utf-8")
         if p == "/healthz":
             return self.json(200, {"status": "ok", "version": __version__,
                                    **KC.stats()})
@@ -239,6 +318,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(400, {"ok": False, "error": str(e)})
             return self.json(200, {"ok": True, "ticket": t.token,
                                    "expires_at": t.expires_at})
+        if p == "/api/v1/demo-form":
+            data = self.body()
+            if not KC.verify(str(data.get("ticket") or ""), consume=True, ip=ip):
+                return self.json(400, {"ok": False,
+                                       "error": "missing, invalid or used ticket"})
+            return self.json(200, {"ok": True,
+                                   "name": str(data.get("name") or "")[:120]})
         if p == "/api/v1/verify":
             data = self.body()
             ok = KC.verify(str(data.get("ticket") or ""),
