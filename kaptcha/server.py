@@ -29,7 +29,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from kaptcha import Kaptcha, KaptchaError, __version__  # noqa: E402
 
 PORT = int(os.environ.get("KAPTCHA_PORT", "8944"))
-STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.environ.get("KAPTCHA_STATIC") or os.path.join(
+    os.path.dirname(_HERE), "static")
+if not os.path.isdir(STATIC):
+    STATIC = os.path.join(_HERE, "static")
 CORS_ORIGINS = "*"
 RATE_WINDOW = 60
 RATE_CHALLENGE = int(os.environ.get("KAPTCHA_RATE_CHALLENGE", "40"))
